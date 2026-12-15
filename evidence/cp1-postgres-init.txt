@@ -1,0 +1,23 @@
+CP1 Postgres initialization verification
+Timestamp: 2026-12-15 15:29:45 +07:00
+Method: docker compose up -d --wait postgres; read-only psql checks
+
+Container: vin-day28-postgres-1, healthy
+Volume: vin-day28_pg_data (created for this test; no matching Postgres volume existed before startup)
+
+Checks:
+- wal_level: logical
+- pgvector extension: 1.0.0
+- Databases and owners:
+  - capstone: postgres
+  - airflow: airflow
+  - litellm: litellm
+  - langfuse: langfuse
+  - agent: agent_state
+- Schemas in capstone: crm, erp, serving
+- Roles present: cdc, ingest, agent_app, agent_state, airflow, litellm, langfuse
+- cdc has REPLICATION and SELECT on crm.accounts
+- agent_app on erp.credit_requests: SELECT=yes, INSERT=yes, UPDATE=no, DELETE=no
+- ingest on serving.account_features: INSERT=yes, UPDATE=yes
+
+No credentials were recorded. This verifies database initialization and selected grants only; it does not verify Debezium, application connectivity, or a full CP1 run.

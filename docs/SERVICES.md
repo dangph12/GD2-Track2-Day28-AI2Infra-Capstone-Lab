@@ -12,7 +12,7 @@ Phiên bản đã kiểm chứng. Dùng đúng tag (hoặc cao hơn nếu bạn 
 | pipeline | tự build (Python 3.12: DuckDB, deltalake, pyarrow, FastAPI; gọi embed qua LiteLLM) | 28116 | 2 GiB | `/health` |
 | minio | image S3-compatible bất kỳ ghim phiên bản (bucket `lake`, `artifacts`, `langfuse`) | 28103 / 28104 | 0.8 GiB | live |
 | qdrant | `qdrant/qdrant:v1.20.3` (bật API key) | 28107 | 1 GiB | (image không có curl: dùng healthcheck bên ngoài) |
-| vllm-embedding | `vllm/vllm-openai-cpu:v0.35.0` (hoặc bản CUDA nếu có GPU NVIDIA), `--runner pooling`, `--served-model-name embed`, `--max-model-len 512`, mô hình đa ngôn ngữ 384 chiều mount từ `./models`, mạng nội bộ `models` | không publish | 5 GiB (đo ~3,5 GiB) | `GET /health` (khởi động chậm: `start_period` >= 30 s) |
+| vllm-embedding | `vllm/vllm-openai-cpu:v0.35.0` (hoặc bản CUDA nếu có GPU NVIDIA), `--runner pooling`, `--served-model-name embed`, `--max-model-len 128` (model `paraphrase-multilingual-MiniLM-L12-v2` khai báo `max_seq_length=128`), `/dev/shm` 256 MiB, mô hình đa ngôn ngữ 384 chiều mount từ `./models`, mạng nội bộ `models` | không publish | 5 GiB (đo ~3,5 GiB) | `GET /health` (khởi động chậm: `start_period` >= 30 s) |
 | litellm | `ghcr.io/berriai/litellm:v1.111.0` (DB `litellm`) | 28108 | 2 GiB | `/health/liveliness` |
 | mcp-data / mcp-knowledge / mcp-actions | tự build (Python, MCP SDK, streamable HTTP) | 28112 / 28113 / 28114 | 384 MiB | `/health` |
 | research-agent | tự build (a2a-sdk) | 28111 | 384 MiB | `/health` |

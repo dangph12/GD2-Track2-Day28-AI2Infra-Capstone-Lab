@@ -1,0 +1,41 @@
+CP1 Core Infrastructure Verification
+Timestamp: 2026-12-15 16:57:28 +0700
+LLM Model Alias Target: gemini/gemini-3.5-flash-lite
+
+== 1. Docker Compose Services (CP1) ==
+NAME                         SERVICE          STATUS
+vin-day28-litellm-1          litellm          Up About a minute (healthy)
+vin-day28-minio-1            minio            Up 23 minutes (healthy)
+vin-day28-postgres-1         postgres         Up 23 minutes (healthy)
+vin-day28-qdrant-1           qdrant           Up 23 minutes
+vin-day28-vllm-embedding-1   vllm-embedding   Up 14 minutes (healthy)
+
+== 2. Postgres Readiness, WAL, pgvector ==
+pg_isready: /var/run/postgresql:5432 - accepting connections
+wal_level: logical
+pgvector_version: 1.0.0
+
+== 3. MinIO / RustFS Storage ==
+GET http://127.0.0.1:28103/health -> HTTP 200
+S3 ListBuckets -> HTTP 200, buckets=['artifacts', 'lake', 'langfuse', 'rustfs']
+
+== 4. Qdrant Authentication ==
+GET http://127.0.0.1:28107/collections (no api-key) -> HTTP 401
+GET http://127.0.0.1:28107/collections (with QDRANT_API_KEY [REDACTED]) -> HTTP 200 body={"result":{"collections":[]},"status":"ok","time":0.000207754}
+
+== 5. LiteLLM Health, Auth, LLM, Embeddings, Spend, Metrics ==
+GET http://127.0.0.1:28108/health/liveliness -> HTTP 200 body="I'm alive!"
+POST http://127.0.0.1:28108/v1/chat/completions (invalid key) -> HTTP 401
+POST http://127.0.0.1:28108/v1/chat/completions (model=llm, key=agent-api [REDACTED]) -> HTTP 200, finish_reason=stop, usage={'completion_tokens': 10, 'prompt_tokens': 19, 'total_tokens': 29, 'completion_tokens_details': {'text_tokens': 10}, 'prompt_tokens_details': {'text_tokens': 19}}, response=[REDACTED]
+POST http://127.0.0.1:28108/v1/embeddings (model=embed, key=agent-api [REDACTED]) -> HTTP 200, dimension=384, usage={'completion_tokens': 0, 'prompt_tokens': 10, 'total_tokens': 10, 'completion_tokens_details': None, 'prompt_tokens_details': None}
+POST http://127.0.0.1:28108/v1/embeddings (model=embed, key=research-agent [REDACTED]) -> HTTP 200, dimension=384
+GET /key/info (agent-api [REDACTED]) -> HTTP 200, spend=6.38e-05, max_budget=1.0, models=['llm', 'embed']
+GET /key/info (research-agent [REDACTED]) -> HTTP 200, spend=0.0, max_budget=0.5, models=['llm', 'embed']
+GET http://127.0.0.1:28108/metrics/ -> HTTP 200, litellm_*_lines=424
+  litellm_accounting_pending 0.0
+  litellm_accounting_parked 0.0
+  litellm_accounting_oldest_pending_seconds 0.0
+  litellm_accounting_batch_seconds_bucket{le="0.005"} 0.0
+  litellm_accounting_batch_seconds_bucket{le="0.01"} 0.0
+
+Note: All API keys, secrets, and provider completion text are redacted.
