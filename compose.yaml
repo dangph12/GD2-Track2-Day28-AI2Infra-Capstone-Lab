@@ -64,8 +64,15 @@ services:
       - max_wal_senders=4
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?Set POSTGRES_SUPERUSER_PASSWORD in .env}
       POSTGRES_DB: capstone
+      CDC_PASSWORD: ${CDC_PASSWORD:?Set CDC_PASSWORD in .env}
+      INGEST_DB_PASSWORD: ${INGEST_DB_PASSWORD:?Set INGEST_DB_PASSWORD in .env}
+      AGENT_APP_DB_PASSWORD: ${AGENT_APP_DB_PASSWORD:?Set AGENT_APP_DB_PASSWORD in .env}
+      AGENT_STATE_DB_PASSWORD: ${AGENT_STATE_DB_PASSWORD:?Set AGENT_STATE_DB_PASSWORD in .env}
+      AIRFLOW_DB_PASSWORD: ${AIRFLOW_DB_PASSWORD:?Set AIRFLOW_DB_PASSWORD in .env}
+      LITELLM_DB_PASSWORD: ${LITELLM_DB_PASSWORD:?Set LITELLM_DB_PASSWORD in .env}
+      LANGFUSE_DB_PASSWORD: ${LANGFUSE_DB_PASSWORD:?Set LANGFUSE_DB_PASSWORD in .env}
     volumes:
       - pg_data:/var/lib/postgresql/data
       - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
@@ -158,8 +165,8 @@ services:
       - "127.0.0.1:28103:9000"
       - "127.0.0.1:28104:9001"
     environment:
-      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY}
-      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY}
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in .env}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
       RUSTFS_VOLUMES: /data
       RUSTFS_ADDRESS: ":9000"
       RUSTFS_CONSOLE_ADDRESS: ":9001"
@@ -174,6 +181,30 @@ services:
     networks:
       - core-net
 
+  minio-init:
+    image: amazon/aws-cli:2.27.49
+    restart: "no"
+    mem_limit: 128m
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        for bucket in lake artifacts langfuse; do
+          if ! aws --endpoint-url http://minio:9000 s3api head-bucket --bucket "$$bucket" >/dev/null 2>&1; then
+            aws --endpoint-url http://minio:9000 s3api create-bucket --bucket "$$bucket"
+          fi
+        done
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in .env}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_EC2_METADATA_DISABLED: "true"
+    depends_on:
+      minio:
+        condition: service_healthy
+    networks:
+      - core-net
+
   qdrant:
     image: qdrant/qdrant:v1.20.3
     restart: unless-stopped
@@ -181,12 +212,36 @@ services:
     ports:
       - "127.0.0.1:28107:6333"
     environment:
-      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY}
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?Set QDRANT_API_KEY in .env}
     volumes:
       - qdrant_data:/qdrant/storage
     # Image không có curl: healthcheck kiểm từ bên ngoài trong Makefile (GET 127.0.0.1:28107/readyz)
     networks:
       - core-net
+
+  vllm-embedding:
+    image: vllm/vllm-openai-cpu:v0.35.0
+    restart: unless-stopped
+    mem_limit: 5g
+    shm_size: 256m
+    command:
+      - /models/paraphrase-multilingual-MiniLM-L12-v2
+      - --runner
+      - pooling
+      - --served-model-name
+      - embed
+      - --max-model-len
+      - "128"
+    volumes:
+      - ./models:/models:ro
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 20s
+      timeout: 10s
+      retries: 15
+      start_period: 90s
+    networks:
+      - models
 
   airflow-init:
     <<: *airflow-common
@@ -258,8 +313,8 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
-      minio:
-        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
     healthcheck: *python-hc
     networks:
       - core-net
@@ -276,7 +331,7 @@ services:
       - .llm.env
     environment:
       DATABASE_URL: postgresql://litellm:${LITELLM_DB_PASSWORD}@postgres:5432/litellm
-      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?Set LITELLM_MASTER_KEY in .env}
       LANGFUSE_HOST: http://langfuse-web:3000
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
@@ -285,6 +340,8 @@ services:
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     depends_on:
       postgres:
+        condition: service_healthy
+      vllm-embedding:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=3)"]
@@ -296,6 +353,7 @@ services:
       - core-net
       - agents-net
       - obs-net
+      - models
 
   mcp-data:
     build:
@@ -486,8 +544,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      minio:
-        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/public/health >/dev/null || exit 1"]
       interval: 15s
@@ -506,8 +564,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      minio:
-        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
 
   prometheus:
     image: prom/prometheus:v3.5.0
@@ -551,6 +609,9 @@ networks:
   obs-net:
     driver: bridge
   sandbox-net:
+    driver: bridge
+    internal: true
+  models:
     driver: bridge
     internal: true
 
