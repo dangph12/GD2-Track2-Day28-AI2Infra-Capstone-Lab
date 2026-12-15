@@ -1,0 +1,49 @@
+# CP6 Evidence · Quan sát (2026-12-15)
+
+## 1. Running Observability Services (all Healthy)
+- postgres (pgvector:pg16)
+- minio (rustfs:1.0.7) — buckets created: lake, artifacts, langfuse
+- qdrant (v1.20.3) — attached to core-net + obs-net
+- clickhouse (25.8.33.6-alpine)
+- redis (7.2.11-alpine)
+- langfuse-web (3.227.1) — http://127.0.0.1:28109
+- langfuse-worker (3.227.1)
+- prometheus (v3.5.0) — http://127.0.0.1:28106
+- grafana (12.1.1) — http://127.0.0.1:28105
+
+## 2. Prometheus Targets (10/10 configured; running services UP)
+Total targets: 10
+  prometheus       health=up
+  qdrant           health=up   (Bearer credentials_file /tmp/qdrant.key)
+  litellm          health=down (not started yet — CP1)
+  pipeline         health=down (not started yet — CP3)
+  mcp-data         health=down (not started yet — CP4)
+  mcp-knowledge    health=down (not started yet — CP4)
+  mcp-actions      health=down (not started yet — CP4)
+  research-agent   health=down (not started yet — CP4)
+  sandbox-runner   health=down (not started yet — CP5)
+  agent-api        health=down (not started yet — CP5)
+
+## 3. Prometheus SLO Rules & Alerts Loaded (/api/v1/rules, /api/v1/alerts)
+group=day28_slo_recording:
+  - slo:agent_chat_availability:ratio_rate1h (recording)
+  - slo:agent_chat_latency_p95:seconds_5m (recording)
+group=day28_slo_alerts:
+  - ChatAvailabilityLow (alerting)
+  - ChatLatencyHigh (alerting)
+  - PipelineStalled (alerting)
+  - PipelineErrors (alerting)
+  - ScrapeDown (alerting)
+
+Verified live alert state: PipelineStalled & ScrapeDown evaluating/firing for stopped services.
+
+## 4. Grafana Provisioning (/api/health, /api/datasources, /api/dashboards/uid/vin-day28-overview)
+health: {"database": "ok", "version": "12.1.1"}
+datasources: [("Prometheus", "prometheus", "http://prometheus:9090", True)]
+dashboard: "Vin Day28 · Platform SLO & Observability" | panels=14
+
+## 5. Langfuse Cloud Verification (https://us.cloud.langfuse.com)
+Project: 28-capstone (authCheck.validKey=true)
+POST https://us.cloud.langfuse.com/api/public/otel/v1/traces -> HTTP 200 (otel-ingestion-job accepted)
+Trace: name=agent-chat, sessionId=analyst:cp6-cloud-smoke, child span=TOOL:query_gold
+Note: Local langfuse-web, langfuse-worker, clickhouse, redis stopped to save RAM; Langfuse Cloud uses OTLP (/api/public/otel/v1/traces).

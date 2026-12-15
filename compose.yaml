@@ -44,6 +44,16 @@ x-langfuse-common: &langfuse-common
     ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY}
     NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET}
     NEXTAUTH_URL: http://127.0.0.1:28109
+    TELEMETRY_ENABLED: "false"
+    LANGFUSE_INIT_ORG_ID: vin-day28-org
+    LANGFUSE_INIT_ORG_NAME: Vin Day28
+    LANGFUSE_INIT_PROJECT_ID: vin-day28-proj
+    LANGFUSE_INIT_PROJECT_NAME: Internal Data Assistant
+    LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
+    LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
+    LANGFUSE_INIT_USER_EMAIL: admin@local.test
+    LANGFUSE_INIT_USER_NAME: Admin
+    LANGFUSE_INIT_USER_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
   networks:
     - core-net
     - obs-net
@@ -66,9 +76,17 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD}
       POSTGRES_DB: capstone
+      CDC_PASSWORD: ${CDC_PASSWORD}
+      INGEST_DB_PASSWORD: ${INGEST_DB_PASSWORD}
+      AGENT_APP_DB_PASSWORD: ${AGENT_APP_DB_PASSWORD}
+      AGENT_STATE_DB_PASSWORD: ${AGENT_STATE_DB_PASSWORD}
+      AIRFLOW_DB_PASSWORD: ${AIRFLOW_DB_PASSWORD}
+      LITELLM_DB_PASSWORD: ${LITELLM_DB_PASSWORD}
+      LANGFUSE_DB_PASSWORD: ${LANGFUSE_DB_PASSWORD}
     volumes:
       - pg_data:/var/lib/postgresql/data
-      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./infra/postgres/init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+      - ./infra/postgres/init.sql:/init/init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d capstone"]
       interval: 10s
@@ -136,14 +154,18 @@ services:
     image: quay.io/debezium/connect:3.2.0.Final
     restart: "no"
     mem_limit: 128m
+    environment:
+      CDC_PASSWORD: ${CDC_PASSWORD}
     volumes:
       - ./infra/cdc/pg-connector.json:/config/pg-connector.json:ro
     entrypoint: ["/bin/bash", "-c"]
     command:
       - >
-        curl -sf -X PUT -H "Content-Type: application/json"
-        --data @/config/pg-connector.json
-        http://connect:8083/connectors/vin-pg-cdc/config
+        sed "s|__CDC_PASSWORD__|$$CDC_PASSWORD|g" /config/pg-connector.json |
+        curl -sf -o /dev/null -X PUT -H "Content-Type: application/json"
+        --data-binary @-
+        http://connect:8083/connectors/vin-pg-cdc/config &&
+        echo "Registered vin-pg-cdc"
     depends_on:
       connect:
         condition: service_healthy
@@ -187,6 +209,7 @@ services:
     # Image không có curl: healthcheck kiểm từ bên ngoài trong Makefile (GET 127.0.0.1:28107/readyz)
     networks:
       - core-net
+      - obs-net
 
   airflow-init:
     <<: *airflow-common
@@ -277,7 +300,8 @@ services:
     environment:
       DATABASE_URL: postgresql://litellm:${LITELLM_DB_PASSWORD}@postgres:5432/litellm
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
-      LANGFUSE_HOST: http://langfuse-web:3000
+      LANGFUSE_HOST: ${LANGFUSE_BASE_URL:-http://langfuse-web:3000}
+      LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-http://langfuse-web:3000}
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
     volumes:
@@ -420,7 +444,8 @@ services:
       LITELLM_API_KEY: ${AGENT_API_LITELLM_KEY}
       RESEARCH_AGENT_URL: http://research-agent:8000
       SANDBOX_RUNNER_URL: http://sandbox-runner:8000
-      LANGFUSE_HOST: http://langfuse-web:3000
+      LANGFUSE_HOST: ${LANGFUSE_BASE_URL:-http://langfuse-web:3000}
+      LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-http://langfuse-web:3000}
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
     depends_on:
@@ -451,7 +476,7 @@ services:
     volumes:
       - clickhouse_data:/var/lib/clickhouse
     healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8123/ping || exit 1"]
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:8123/ping || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -477,6 +502,37 @@ services:
     <<: *langfuse-common
     image: langfuse/langfuse:3.227.1
     mem_limit: 3g
+    environment:
+      DATABASE_URL: postgresql://langfuse:${LANGFUSE_DB_PASSWORD}@postgres:5432/langfuse
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-langfuse}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_CLUSTER_ENABLED: "false"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_AUTH: ${REDIS_PASSWORD}
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: us-east-1
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://minio:9000
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+      SALT: ${LANGFUSE_SALT}
+      ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY}
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET}
+      NEXTAUTH_URL: http://127.0.0.1:28109
+      TELEMETRY_ENABLED: "false"
+      HOSTNAME: "0.0.0.0"
+      LANGFUSE_INIT_ORG_ID: vin-day28-org
+      LANGFUSE_INIT_ORG_NAME: Vin Day28
+      LANGFUSE_INIT_PROJECT_ID: vin-day28-proj
+      LANGFUSE_INIT_PROJECT_NAME: Internal Data Assistant
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
+      LANGFUSE_INIT_USER_EMAIL: admin@local.test
+      LANGFUSE_INIT_USER_NAME: Admin
+      LANGFUSE_INIT_USER_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
     ports:
       - "127.0.0.1:28109:3000"
     depends_on:
@@ -489,7 +545,7 @@ services:
       minio:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/public/health >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/public/health >/dev/null || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 10
@@ -515,9 +571,23 @@ services:
     mem_limit: 512m
     ports:
       - "127.0.0.1:28106:9090"
+    environment:
+      QDRANT_API_KEY: ${QDRANT_API_KEY}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        printf '%s' "$$QDRANT_API_KEY" > /tmp/qdrant.key &&
+        chmod 600 /tmp/qdrant.key &&
+        exec /bin/prometheus --config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/prometheus
     volumes:
       - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/prometheus/slo.yaml:/etc/prometheus/slo.yaml:ro
       - prometheus_data:/prometheus
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9090/-/healthy >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
       - obs-net
 

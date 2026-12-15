@@ -1,0 +1,71 @@
+groups:
+  - name: day28_slo_recording
+    interval: 10s
+    rules:
+      - record: slo:agent_chat_availability:ratio_rate1h
+        expr: |
+          sum(rate(agent_chat_requests_total{status="ok"}[1h]))
+          /
+          clamp_min(sum(rate(agent_chat_requests_total[1h])), 1e-9)
+
+      - record: slo:agent_chat_latency_p95:seconds_5m
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(agent_chat_duration_seconds_bucket[5m]))
+          )
+
+  - name: day28_slo_alerts
+    interval: 10s
+    rules:
+      - alert: ChatAvailabilityLow
+        expr: |
+          slo:agent_chat_availability:ratio_rate1h < 0.99
+          and sum(increase(agent_chat_requests_total[1h])) >= 10
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Agent chat availability below 99% over 1h"
+          description: "1h availability is {{ $value | humanizePercentage }}."
+
+      - alert: ChatLatencyHigh
+        expr: |
+          slo:agent_chat_latency_p95:seconds_5m > 20
+          and sum(increase(agent_chat_requests_total[5m])) >= 5
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Agent chat p95 latency above 20s over 5m"
+          description: "5m p95 latency is {{ $value }}s."
+
+      # Heartbeat of Airflow bronze step (do NOT alert on time-since-last-publish, which stays idle when source is unchanged)
+      - alert: PipelineStalled
+        expr: |
+          (sum(increase(pipeline_step_runs_total{step="bronze",status="ok"}[15m])) or vector(0)) == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Pipeline bronze step has no successful run in 15m"
+          description: "Airflow bronze heartbeat missing for 15 minutes."
+
+      - alert: PipelineErrors
+        expr: |
+          sum(increase(pipeline_step_runs_total{status=~"error|failed"}[10m])) > 0
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Pipeline reported step errors in the last 10m"
+          description: "Detected {{ $value }} error/failed pipeline step runs."
+
+      - alert: ScrapeDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Prometheus target {{ $labels.job }} is down"
+          description: "Instance {{ $labels.instance }} (job={{ $labels.job }}) has up==0 for 1m."
