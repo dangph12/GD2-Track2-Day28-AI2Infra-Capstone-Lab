@@ -75,7 +75,8 @@ services:
       LANGFUSE_DB_PASSWORD: ${LANGFUSE_DB_PASSWORD:?Set LANGFUSE_DB_PASSWORD in .env}
     volumes:
       - pg_data:/var/lib/postgresql/data
-      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./infra/postgres/init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+      - ./infra/postgres/init.sql:/init/init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d capstone"]
       interval: 10s
@@ -143,14 +144,18 @@ services:
     image: quay.io/debezium/connect:3.2.0.Final
     restart: "no"
     mem_limit: 128m
+    environment:
+      CDC_PASSWORD: ${CDC_PASSWORD}
     volumes:
       - ./infra/cdc/pg-connector.json:/config/pg-connector.json:ro
     entrypoint: ["/bin/bash", "-c"]
     command:
       - >
-        curl -sf -X PUT -H "Content-Type: application/json"
-        --data @/config/pg-connector.json
-        http://connect:8083/connectors/vin-pg-cdc/config
+        sed "s|__CDC_PASSWORD__|$$CDC_PASSWORD|g" /config/pg-connector.json |
+        curl -sf -o /dev/null -X PUT -H "Content-Type: application/json"
+        --data-binary @-
+        http://connect:8083/connectors/vin-pg-cdc/config &&
+        echo "Registered vin-pg-cdc"
     depends_on:
       connect:
         condition: service_healthy

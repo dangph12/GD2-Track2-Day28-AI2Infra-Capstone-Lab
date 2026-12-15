@@ -1,0 +1,45 @@
+# CP2 Evidence · Dữ liệu và CDC (2026-12-15)
+
+## 1. Deterministic Data Generator (2 runs, seed=42 -> identical SHA-256)
+Run 1:
+  Generated seed=42: accounts=200, orders=2000, credit_requests=300, documents=42
+  SHA256 data/generated/seed.sql: 5ef8debe8acd75ce7148e0beb7b99c43107788430519a0a637fe319613c06f2d
+  SHA256 data/generated/documents.json: 0290c4df026416150a258d6be54dceb2cef8e9e49d7047101fe15eed6ff67450
+
+Run 2:
+  Generated seed=42: accounts=200, orders=2000, credit_requests=300, documents=42
+  SHA256 data/generated/seed.sql: 5ef8debe8acd75ce7148e0beb7b99c43107788430519a0a637fe319613c06f2d
+  SHA256 data/generated/documents.json: 0290c4df026416150a258d6be54dceb2cef8e9e49d7047101fe15eed6ff67450
+
+Identical: True
+
+## 2. Postgres Schema, WAL, pgvector, Publication & Seed Counts
+wal_level = logical
+pg_extension = vector
+pg_publication = day28_publication
+
+         tbl         | count
+---------------------+-------
+ crm.accounts        |   200
+ erp.orders          |  2000
+ erp.credit_requests |   300
+
+## 3. Debezium Connector Status (GET http://127.0.0.1:28115/connectors/vin-pg-cdc/status)
+{
+  "name": "vin-pg-cdc",
+  "connector": { "state": "RUNNING", "worker_id": "172.19.0.6:8083" },
+  "tasks": [{ "id": 0, "state": "RUNNING", "worker_id": "172.19.0.6:8083" }],
+  "type": "source"
+}
+
+## 4. Kafka Topics & Initial Snapshot Offsets
+vin.crm.accounts:0:200
+vin.erp.orders:0:2000
+vin.erp.credit_requests:0:300
+
+## 5. Live CDC Update Test (UPDATE crm.accounts SET credit_vnd = 180000000 WHERE id = 'C-1001')
+Offset after update: vin.crm.accounts:0:201
+Event (op="u", snapshot="false", latency ~549ms):
+{"before":{"id":"C-1001","display_name":"Công ty CP Thiết Bị Văn Phòng Minh Phát","region":"Hà Nội","segment":"sme","status":"pending","credit_vnd":170000000,"updated_at":"2026-01-27T22:00:00.000000Z"},"after":{"id":"C-1001","display_name":"Công ty CP Thiết Bị Văn Phòng Minh Phát","region":"Hà Nội","segment":"sme","status":"pending","credit_vnd":180000000,"updated_at":"2026-12-15T08:06:40.112697Z"},"source":{"version":"3.2.0.Final","connector":"postgresql","name":"vin","ts_ms":1797322000114,"snapshot":"false","db":"capstone","schema":"crm","table":"accounts","txId":779,"lsn":45838776},"op":"u","ts_ms":1797322000663}
+
+Restored C-1001 credit_vnd back to 170000000 (UPDATE 1).
