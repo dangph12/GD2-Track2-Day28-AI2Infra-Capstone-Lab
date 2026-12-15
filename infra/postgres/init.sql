@@ -89,6 +89,12 @@ CREATE TABLE IF NOT EXISTS serving.account_features (
     updated_at timestamptz NOT NULL DEFAULT now()
 );
 
+SELECT 'CREATE PUBLICATION day28_publication FOR TABLE crm.accounts, erp.orders, erp.credit_requests'
+WHERE NOT EXISTS (
+    SELECT FROM pg_publication WHERE pubname = 'day28_publication'
+)
+\gexec
+
 GRANT CONNECT ON DATABASE capstone TO cdc, ingest, agent_app;
 GRANT USAGE ON SCHEMA crm, erp TO cdc, agent_app;
 GRANT USAGE ON SCHEMA serving TO ingest, agent_app;

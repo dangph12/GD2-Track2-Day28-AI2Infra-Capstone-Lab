@@ -23,7 +23,7 @@ Bắt buộc có nội dung để trả lời các case chấp nhận (nhóm t�
 
 | Tầng | Bảng | Quy tắc |
 |---|---|---|
-| Bronze | `bronze/cdc` | một dòng mỗi sự kiện: `topic, offset_id, key_id, op, after_json, source_ms`; chỉ nối thêm; lưu offset đã xử lý để chạy lại không trùng |
+| Bronze | `bronze/cdc` | một dòng mỗi sự kiện hợp lệ: `topic, offset_id, key_id, op, after_json, source_ms`; chỉ nối thêm; quarantine envelope sai; checkpoint theo topic/partition để chạy lại không trùng |
 | Silver | `silver/accounts`, `orders`, `credit_requests`, `documents` | bản mới nhất theo khóa; delete (`op=d`) xóa dòng; tombstone bỏ qua |
 | Gold | `gold/account_facts` (mỗi khách: hạn mức, số đơn xác nhận, tổng giá trị xác nhận, số yêu cầu mở), `gold/region_summary` | tính từ Silver bằng DuckDB; ghi bằng Delta -> có `version` |
 | Manifest | `manifests/latest.json` | phiên bản Gold đã **công bố**, thời điểm, độ trễ CDC |
@@ -31,6 +31,8 @@ Bắt buộc có nội dung để trả lời các case chấp nhận (nhóm t�
 | Contract | `contracts/` báo cáo mỗi lần chạy, `quarantine` khi vi phạm | |
 
 `confirmed_total_vnd` = tổng `amount_vnd` của các đơn đã xác nhận. **Nhóm tự chọn định nghĩa** (đơn `confirmed` hay `confirmed`+`paid`): ghi rõ định nghĩa trong `docs/` của repo nhóm; bộ chấp nhận so với chính API của hệ thống nhóm (giá trị đọc qua `query_gold`) và so với SQL trực tiếp trên Silver. Định nghĩa nào cũng được miễn **nhất quán** giữa Gold, `serving.account_features` và câu trả lời của agent.
+
+Trong triển khai này, `confirmed` gồm trạng thái `confirmed` và `paid`; vì vậy Gold, `serving.account_features` và API facts cùng tính cả hai trạng thái.
 
 ## Data contract (YAML, kiểu ODCS)
 
