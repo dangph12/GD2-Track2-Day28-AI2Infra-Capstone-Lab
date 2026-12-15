@@ -385,6 +385,8 @@ services:
       S3_ACCESS_KEY: ${S3_ACCESS_KEY}
       S3_SECRET_KEY: ${S3_SECRET_KEY}
       DATABASE_URL: postgresql://agent_app:${AGENT_APP_DB_PASSWORD}@postgres:5432/capstone
+      PIPELINE_BASE_URL: http://pipeline:8000
+      PIPELINE_TOKEN: ${PIPELINE_TOKEN}
     depends_on:
       postgres:
         condition: service_healthy
@@ -409,6 +411,8 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       QDRANT_URL: http://qdrant:6333
       QDRANT_API_KEY: ${QDRANT_API_KEY}
+      LITELLM_BASE_URL: http://litellm:4000
+      LITELLM_API_KEY: ${AGENT_API_LITELLM_KEY}
     healthcheck: *python-hc
     networks:
       - core-net
@@ -450,6 +454,7 @@ services:
       LITELLM_API_KEY: ${RESEARCH_AGENT_LITELLM_KEY}
       MCP_KNOWLEDGE_URL: http://mcp-knowledge:8000
       JWT_SECRET: ${JWT_SECRET}
+      A2A_TOKEN: ${A2A_TOKEN}
     depends_on:
       litellm:
         condition: service_healthy
