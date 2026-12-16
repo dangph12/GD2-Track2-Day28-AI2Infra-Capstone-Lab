@@ -5,12 +5,16 @@ Mọi bước: **idempotent**, trạng thái chỉ trong Delta/MinIO, bao quanh 
 ```
 STEP bronze(run_id):
     lineage(START)
-    đã_xử_lý = với mỗi topic: offset lớn nhất trong bronze/cdc          # nguồn sự thật cho "đã đọc tới đâu"
-    batch = đọc Kafka từ (đã_xử_lý + 1) tới cuối, giới hạn thời gian/số lượng
-    với mỗi bản ghi: kiểm tra envelope (có khóa, op hợp lệ, id đúng dạng <tiền_tố>-<số>)
-        sai envelope -> quarantine, KHÔNG ghi vào bronze, đếm metric contract_failure
-    nếu batch rỗng:  trả {changed:false}
-    nối batch vào bronze/cdc (append, không ghi đè)
+    đọc checkpoint theo topic/partition từ bronze/checkpoints/cdc_offsets
+    batch = đọc Kafka từ checkpoint (hoặc đầu topic lần đầu), giới hạn 500 bản ghi
+    với mỗi bản ghi: kiểm tra key/envelope, op và ID theo topic
+        tombstone -> ghi op=t để Silver bỏ qua
+        sai envelope -> upsert quarantine/cdc; KHÔNG ghi vào bronze/cdc
+    hợp lệ -> merge bronze/cdc theo offset_id để retry không nhân đôi
+    sau khi Bronze và quarantine đã lưu bền vững:
+        cập nhật checkpoint theo topic/partition
+        commit Kafka offset
+    nếu batch rỗng: trả {changed:false}
     trả {changed:true, rows:len(batch)}
 
 STEP silver(run_id):

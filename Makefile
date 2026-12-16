@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose
 
-.PHONY: models up stop status verify test check-env wait-qdrant
+.PHONY: models up stop status verify test check-env wait-qdrant migrate-cdc-publication
 
 models:
 	@command -v hf >/dev/null 2>&1 || (echo "Thiếu Hugging Face CLI: cài huggingface_hub rồi chạy lại make models" && exit 1)
@@ -12,6 +12,9 @@ check-env:
 	@test -f .env || (echo "Thiếu file .env" && exit 1)
 	@test -f .llm.env || (echo "Thiếu file .llm.env" && exit 1)
 	@chmod 600 .llm.env
+
+migrate-cdc-publication:
+	$(COMPOSE) exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d capstone < infra/postgres/migrations/001-day28-publication.sql
 
 wait-qdrant:
 	@echo "==> Chờ Qdrant sẵn sàng tại 127.0.0.1:28107/readyz..."
@@ -66,5 +69,5 @@ verify:
 	@echo -n "  [Grafana]           "; curl -sf http://127.0.0.1:28105/api/health >/dev/null && echo "OK"
 
 test:
-	@echo "==> Chạy bộ kiểm thử chấp nhận..."
-	pytest tests/acceptance -v
+	@echo "==> Chạy bộ kiểm thử pipeline..."
+	pytest services/pipeline/tests -v

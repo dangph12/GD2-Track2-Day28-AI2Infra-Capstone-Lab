@@ -1,0 +1,96 @@
+CP3 Lakehouse and Documents - Live Verification
+Run date: 2026-12-15
+
+Environment
+- Postgres, Kafka, RustFS, and the final pipeline image were healthy.
+- Pipeline health check returned healthy after redeployment.
+- The final image included the 20-check Silver contract.
+
+CDC and Lakehouse
+- Final Bronze replay was idempotent: changed=false, rows=0, quarantined=0.
+- Delta table counts:
+  - bronze/cdc: 2,504 rows, version 8
+  - bronze/checkpoints/cdc_offsets: 3 rows, version 8
+  - silver/accounts: 200 rows, version 2
+  - silver/orders: 2,000 rows, version 0
+  - silver/credit_requests: 300 rows, version 0
+- Silver replay returned changed=false with 2,500 rows.
+- All 20 Silver contract checks passed; failed checks: none.
+- Gold returned 208 rows: 200 account facts and 8 region summaries.
+- Publication manifest contains gold_version=0 and region_summary_version=0.
+- GET /facts/C-1001 returned credit_vnd=170000000,
+  confirmed_order_count=4, confirmed_total_vnd=200000000, gold_version=0.
+- GET /gold/region_summary returned 8 rows at published version 0.
+- Postgres serving.account_features contains 200 rows; C-1001 matches
+  the published fact. crm.accounts contains 200 rows.
+
+Contract failure and recovery
+- A controlled invalid SME credit value (400000001) was processed.
+- The credit-cap contract failed with HTTP 422; Gold/publication did not
+  advance, and the published manifest remained unchanged.
+- The source value was restored to 170000000. The subsequent contract and
+  publication passed. The current Silver state contains the restored value.
+
+Documents
+- Document Bronze and Silver completed for all 42 source documents.
+- All 6 document contract checks passed.
+- Docker WSL2 memory was raised; Docker reports 12,543,860,736 bytes.
+- vLLM embedding, LiteLLM, Qdrant, and pipeline all became healthy.
+- Generated a dedicated LiteLLM virtual key restricted to the `embed` model
+  and stored it in the ignored local `.env`; the key value was not logged.
+- Live `docs_embed` returned HTTP 200 with 42 rows and deleted=0.
+- Qdrant collection `docs` contains 42 unique document IDs; collection and
+  stored vectors are all 384-dimensional.
+- Inserted one synthetic stale point, reran `docs_embed`, and verified
+  deleted=1; Qdrant returned to exactly 42 points with the stale ID absent.
+
+Observability and validation
+- OpenLineage endpoint returned 210 events covering the nine pipeline jobs;
+  event types included START, COMPLETE, and the intentional contract FAIL.
+- `python -m pytest services/pipeline/tests -q`: 28 passed.
+- `docker compose config --quiet` and `git diff --check` passed.
+- Airflow webserver and scheduler were healthy; both DAGs parsed and
+  `airflow dags list-import-errors` returned no errors.
+- Manual `documents_qdrant` run
+  (`manual__cp3_documents_airflow_20261215_2315`) succeeded. All five tasks
+  succeeded: docs_to_bronze, documents_changed, docs_to_silver,
+  docs_contract_check, and docs_embed. Qdrant temporarily had 43 points.
+- A scheduled no-change documents run also succeeded with downstream tasks
+  correctly short-circuited.
+- Removed the temporary DOC-OPS-99 source record and verified the source file
+  SHA-256 returned to its original value. Cleanup processed one tombstone;
+  docs_embed reported deleted=1 and Qdrant returned to 42 points.
+- Debezium Connect connector and task were RUNNING.
+- CDC Bronze contains both controlled C-1001 updates: offset 204 changed
+  credit_vnd to 170000001; offset 205 restored it to 170000000.
+- Scheduled `cdc_lakehouse` run for 2026-12-15 16:21 UTC succeeded through
+  all six tasks: cdc_to_bronze, bronze_changed, bronze_to_silver,
+  contract_check, silver_to_gold, and publish.
+- Final `crm.accounts` and `serving.account_features` both report
+  C-1001 credit_vnd=170000000; published gold_version=2.
+- `documents_qdrant` remains paused. `cdc_lakehouse` is unpaused and will
+  continue on its one-minute schedule.
+
+Final CP3 acceptance checks
+- Isolated valid CDC update changed C-1001 credit_vnd to 170000001;
+  scheduled run 16:29 UTC completed all six tasks and published gold_version=3.
+- Restored C-1001 to 170000000; the following run completed successfully,
+  published gold_version=4, and both source and serving values matched.
+- Airflow failure-path run
+  (`manual__cp3_contract_violation_20261215_2332`) failed at contract_check;
+  silver_to_gold and publish were upstream_failed. Gold stayed at version 4,
+  the published fact stayed valid, and
+  `quarantine/contracts/20261215/manual__cp3_contract_violation_20261215_2332-a346798d9396.json`
+  recorded `accounts_credit_segment_cap`.
+- After restoring C-1001, scheduled run 16:33 UTC completed all six tasks;
+  final C-1001 value remained 170000000.
+- Temporary valid account C-999999 was published at gold_version=5, then
+  deleted. The next CDC run completed all six tasks at gold_version=6;
+  `/facts/C-999999` returned 404 and no source/serving row remained.
+- An initial temporary ID with letters after the C- prefix was rejected by
+  the Bronze ID validator and quarantined; it was removed from the source.
+- Semantic query returned `DOC-CREDIT-03` within the top five (rank 3);
+  `DOC-PRIVACY-03` ranked first, so top-1 relevance is not demonstrated.
+- Final state: C-1001 source and serving credit_vnd=170000000,
+  serving row count=200, temporary customer absent, Qdrant docs=42,
+  `cdc_lakehouse` unpaused and `documents_qdrant` paused.

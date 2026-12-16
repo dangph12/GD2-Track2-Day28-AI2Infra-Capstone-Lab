@@ -1,0 +1,25 @@
+CP2 input and CDC check — 2026-12-15
+
+Determinism:
+- Ran scripts/generate_data.py twice with --seed 42 into separate temporary directories.
+- seed.sql outputs were byte-identical.
+  SHA-256: 5ef8debe8acd75ce7148e0beb9b99c43107788430519a0a637fe319613c06f2d
+- documents.json outputs were byte-identical.
+  SHA-256: 0290c4df026416150a258d6be54dceb2cef8e9e49d7047101fe15eed6ff67450
+- Generated counts: 200 accounts, 2000 orders, 300 credit requests, 42 documents.
+
+Postgres:
+- wal_level: logical.
+- day28_publication includes crm.accounts, erp.orders, and erp.credit_requests.
+- Current source row counts: 200 accounts, 2000 orders, 300 credit requests.
+
+Debezium/Kafka:
+- Connector vin-pg-cdc: RUNNING; task 0: RUNNING.
+- Topics present: vin.crm.accounts, vin.erp.orders, vin.erp.credit_requests.
+- Initial snapshot completed with 200 accounts, 2000 orders, and 300 credit requests.
+- Updated crm.accounts.C-1001 credit_vnd from 170000000 to 170000001; observed the
+  corresponding vin.crm.accounts event with operation "u" and the new value.
+- Restored C-1001 credit_vnd to 170000000. The source row counts remain unchanged.
+
+For existing Postgres volumes, init.sql does not rerun; apply the idempotent
+publication migration before registering the connector.

@@ -49,8 +49,8 @@ Docstring mỗi tool là hợp đồng với mô hình: viết rõ khi nào dùn
 
 ## pipeline (28116, bearer `PIPELINE_TOKEN`)
 
-`POST /steps/{bronze|silver|contract|gold|publish|docs_bronze|docs_silver|docs_contract|docs_embed}` body `{airflow_run_id}` -> JSON có `changed: bool` (bước `bronze` trả `changed=false` khi không có sự kiện mới, DAG dừng sớm); 422 khi vi phạm contract.
-`GET /publication` (phiên bản Gold đã công bố), `GET /facts/{account_id}`, `GET /gold/region_summary`, `GET /tables` (version/rows từng bảng Delta), `GET /lineage/events?limit=`, `GET /metrics`.
+`POST /steps/{bronze|silver|contract|gold|publish|docs_bronze|docs_silver|docs_contract|docs_embed}` body `{airflow_run_id}` -> JSON có `changed: bool` (bước `bronze` trả thêm `rows`, `quarantined`, `offsets`; trả `changed=false` khi không có sự kiện mới để DAG dừng sớm); 422 khi vi phạm contract.
+`GET /publication` (version Gold đã công bố), `GET /facts/{account_id}` và `GET /gold/region_summary` đọc đúng snapshot Delta trong manifest, kết quả có `gold_version`; `GET /tables` (version/rows từng bảng Delta), `GET /lineage/events?limit=`, `GET /metrics`.
 
 ## sandbox-runner (nội bộ, bearer `SANDBOX_TOKEN`)
 
