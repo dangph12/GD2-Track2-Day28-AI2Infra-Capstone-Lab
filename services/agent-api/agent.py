@@ -89,9 +89,29 @@ class CheckpointerManager:
 checkpointer_manager = CheckpointerManager()
 
 
+def _get_langfuse_client() -> Any | None:
+    if not (LANGFUSE_HOST and LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY):
+        return None
+    try:
+        from langfuse import get_client
+
+        return get_client()
+    except Exception as exc:
+        logger.debug("Langfuse client unavailable: %s", exc)
+        return None
+
+
 def _build_langfuse_callbacks(thread_key: str, user_id: str) -> list[Any]:
     if not (LANGFUSE_HOST and LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY):
         return []
+    # Langfuse v3 (OTLP — recommended for Langfuse Cloud v4)
+    try:
+        from langfuse.langchain import CallbackHandler
+
+        return [CallbackHandler()]
+    except Exception as exc_v3:
+        logger.debug("Langfuse v3 callback unavailable: %s", exc_v3)
+    # Fallback to Langfuse v2
     try:
         from langfuse.callback import CallbackHandler
 
@@ -105,9 +125,18 @@ def _build_langfuse_callbacks(thread_key: str, user_id: str) -> list[Any]:
                 trace_name="agent-chat",
             )
         ]
-    except Exception as exc:
-        logger.debug("Langfuse callback unavailable: %s", exc)
+    except Exception as exc_v2:
+        logger.warning("Langfuse callback unavailable: %s", exc_v2)
         return []
+
+
+def _flush_langfuse() -> None:
+    lf = _get_langfuse_client()
+    if lf is not None:
+        try:
+            lf.flush()
+        except Exception:
+            pass
 
 
 def _extract_turn_details(messages: list[Any], start_index: int) -> tuple[str, list[str]]:
@@ -186,17 +215,31 @@ def run_chat_turn(
     graph = _build_graph(claims, user_jwt, thread_key, denied_tracker)
 
     callbacks = _build_langfuse_callbacks(thread_key, claims.sub)
-    config: dict[str, Any] = {"configurable": {"thread_id": thread_key}}
+    config: dict[str, Any] = {
+        "configurable": {"thread_id": thread_key},
+        "run_name": "agent-chat",
+        "metadata": {"langfuse_session_id": thread_key, "langfuse_user_id": claims.sub},
+    }
     if callbacks:
         config["callbacks"] = callbacks
 
     prior_state = graph.get_state(config)
     prior_count = len((prior_state.values or {}).get("messages") or [])
 
-    result = graph.invoke({"messages": [HumanMessage(content=message)]}, config=config)
-    intr_payload = _get_interrupt_payload(graph, config)
-    messages = result.get("messages") or []
-    answer, tool_calls = _extract_turn_details(messages, prior_count)
+    lf = _get_langfuse_client()
+    if lf is not None:
+        with lf.start_as_current_span(name="agent-chat") as span:
+            span.update_trace(session_id=thread_key, user_id=claims.sub, input=message)
+            result = graph.invoke({"messages": [HumanMessage(content=message)]}, config=config)
+            intr_payload = _get_interrupt_payload(graph, config)
+            messages = result.get("messages") or []
+            answer, tool_calls = _extract_turn_details(messages, prior_count)
+            span.update_trace(output=answer or (intr_payload.get("message") if intr_payload else ""))
+    else:
+        result = graph.invoke({"messages": [HumanMessage(content=message)]}, config=config)
+        intr_payload = _get_interrupt_payload(graph, config)
+        messages = result.get("messages") or []
+        answer, tool_calls = _extract_turn_details(messages, prior_count)
 
     if intr_payload is not None:
         return {
@@ -219,6 +262,7 @@ def run_chat_turn(
             if t not in tool_calls:
                 tool_calls.append(t)
 
+    _flush_langfuse()
     return {
         "thread_id": thread_id,
         "status": "done",
@@ -239,7 +283,11 @@ def resume_chat_turn(
     graph = _build_graph(claims, user_jwt, thread_key, denied_tracker)
 
     callbacks = _build_langfuse_callbacks(thread_key, claims.sub)
-    config: dict[str, Any] = {"configurable": {"thread_id": thread_key}}
+    config: dict[str, Any] = {
+        "configurable": {"thread_id": thread_key},
+        "run_name": "agent-chat",
+        "metadata": {"langfuse_session_id": thread_key, "langfuse_user_id": claims.sub},
+    }
     if callbacks:
         config["callbacks"] = callbacks
 

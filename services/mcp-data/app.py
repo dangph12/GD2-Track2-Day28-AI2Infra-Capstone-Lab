@@ -13,6 +13,7 @@ import httpx
 import psycopg
 from fastapi import FastAPI, Request, Response
 from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from psycopg.rows import dict_row
 
@@ -133,7 +134,12 @@ def _pipeline_get(path: str, params: dict[str, Any] | None = None) -> dict[str, 
         return data if isinstance(data, dict) else {"items": data}
 
 
-mcp = FastMCP("mcp-data", stateless_http=True, json_response=True)
+mcp = FastMCP(
+    "mcp-data",
+    stateless_http=True,
+    json_response=True,
+    transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+)
 
 
 @mcp.tool()

@@ -40,7 +40,7 @@
       "title": "Gold Published Version",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "x": 12, "y": 0, "w": 4, "h": 4 },
-      "targets": [{ "refId": "A", "expr": "max(pipeline_gold_version) or vector(0)" }]
+      "targets": [{ "refId": "A", "expr": "max(day28_pipeline_gold_version) or vector(0)" }]
     },
     {
       "id": 5,
@@ -48,7 +48,7 @@
       "title": "LLM Total Spend (USD)",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "x": 16, "y": 0, "w": 4, "h": 4 },
-      "targets": [{ "refId": "A", "expr": "sum(litellm_spend_metric) or vector(0)" }],
+      "targets": [{ "refId": "A", "expr": "sum(litellm_spend_metric_total) or sum(litellm_spend_metric) or vector(0)" }],
       "fieldConfig": { "defaults": { "unit": "currencyUSD", "decimals": 4 } }
     },
     {
@@ -88,8 +88,8 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "x": 0, "y": 11, "w": 12, "h": 7 },
       "targets": [
-        { "refId": "A", "expr": "sum(rate(litellm_input_tokens_metric[5m]))", "legendFormat": "input tokens/s" },
-        { "refId": "B", "expr": "sum(rate(litellm_output_tokens_metric[5m]))", "legendFormat": "output tokens/s" }
+        { "refId": "A", "expr": "sum(rate(litellm_input_tokens_metric_total[5m]))", "legendFormat": "input tokens/s" },
+        { "refId": "B", "expr": "sum(rate(litellm_output_tokens_metric_total[5m]))", "legendFormat": "output tokens/s" }
       ]
     },
     {
@@ -99,7 +99,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "x": 12, "y": 11, "w": 12, "h": 7 },
       "targets": [
-        { "refId": "A", "expr": "sum by (step, status) (increase(pipeline_step_runs_total[15m]))", "legendFormat": "{{step}} ({{status}})" }
+        { "refId": "A", "expr": "sum by (step, outcome) (increase(day28_pipeline_steps_total[15m]))", "legendFormat": "{{step}} ({{outcome}})" }
       ]
     },
     {
@@ -109,7 +109,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "x": 0, "y": 18, "w": 8, "h": 7 },
       "targets": [
-        { "refId": "A", "expr": "sum by (tool) (increase(mcp_tool_calls_total[15m]))", "legendFormat": "{{tool}}" }
+        { "refId": "A", "expr": "sum by (tool, outcome) (increase(day28_mcp_tool_calls_total[15m]))", "legendFormat": "{{tool}} ({{outcome}})" }
       ]
     },
     {
@@ -119,7 +119,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "x": 8, "y": 18, "w": 8, "h": 7 },
       "targets": [
-        { "refId": "A", "expr": "sum by (role, tool) (increase(mcp_tool_denied_total[1h]))", "legendFormat": "{{role}} / {{tool}}" }
+        { "refId": "A", "expr": "sum by (role, tool) (increase(day28_agent_tool_denied_total[1h]))", "legendFormat": "{{role}} / {{tool}}" }
       ]
     },
     {
@@ -129,7 +129,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "x": 16, "y": 18, "w": 8, "h": 7 },
       "targets": [
-        { "refId": "A", "expr": "max(pipeline_cdc_delay_seconds) or vector(0)", "legendFormat": "cdc_delay_s" }
+        { "refId": "A", "expr": "max(day28_pipeline_cdc_delay_seconds) or vector(0)", "legendFormat": "cdc_delay_s" }
       ],
       "fieldConfig": { "defaults": { "unit": "s" } }
     },

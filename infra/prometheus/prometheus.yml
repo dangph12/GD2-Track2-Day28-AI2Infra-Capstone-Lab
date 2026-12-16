@@ -23,6 +23,9 @@ scrape_configs:
       - targets: ["litellm:4000"]
 
   - job_name: pipeline
+    authorization:
+      type: Bearer
+      credentials_file: /tmp/pipeline.key
     static_configs:
       - targets: ["pipeline:8000"]
 

@@ -1,49 +1,79 @@
-# CP6 Evidence · Quan sát (2026-12-15)
+# CP6 Evidence · Quan sát (2026-12-16)
 
-## 1. Running Observability Services (all Healthy)
-- postgres (pgvector:pg16)
-- minio (rustfs:1.0.7) — buckets created: lake, artifacts, langfuse
-- qdrant (v1.20.3) — attached to core-net + obs-net
-- clickhouse (25.8.33.6-alpine)
-- redis (7.2.11-alpine)
-- langfuse-web (3.227.1) — http://127.0.0.1:28109
-- langfuse-worker (3.227.1)
-- prometheus (v3.5.0) — http://127.0.0.1:28106
-- grafana (12.1.1) — http://127.0.0.1:28105
+## 1. Running Services & Observability Mode
+- Observability mode: **Langfuse Cloud US** (`https://us.cloud.langfuse.com`) — local `langfuse-web`, `langfuse-worker`, `clickhouse`, and `redis` skipped via `LANGFUSE_BASE_URL` to conserve host RAM.
+- Active core/agent/observability containers (all Healthy/Running):
+  - `postgres` (`pgvector/pgvector:pg16`), `kafka` (`apache/kafka:3.9.1`), `connect` (`debezium/connect:3.2.0.Final`)
+  - `minio` (`rustfs/rustfs:1.0.7`), `qdrant` (`qdrant/qdrant:v1.20.3` on `core-net` + `obs-net`)
+  - `airflow-webserver`, `airflow-scheduler`, `pipeline`
+  - `vllm-embedding`, `litellm` (Gemini `llm` + local `embed`), `mcp-data`, `mcp-knowledge`, `mcp-actions`, `research-agent`, `sandbox-runner`, `agent-api`
+  - `prometheus` (`prom/prometheus:v3.5.0` at `http://127.0.0.1:28106`)
+  - `grafana` (`grafana/grafana:12.1.1` at `http://127.0.0.1:28105`)
 
-## 2. Prometheus Targets (10/10 configured; running services UP)
-Total targets: 10
+## 2. Prometheus Targets (10/10 UP)
+Endpoint: `GET http://127.0.0.1:28106/api/v1/targets`
+```
+UP: 10/10
+  agent-api        health=up
+  litellm          health=up
+  mcp-actions      health=up
+  mcp-data         health=up
+  mcp-knowledge    health=up
+  pipeline         health=up   (Bearer credentials_file /tmp/pipeline.key)
   prometheus       health=up
   qdrant           health=up   (Bearer credentials_file /tmp/qdrant.key)
-  litellm          health=down (not started yet — CP1)
-  pipeline         health=down (not started yet — CP3)
-  mcp-data         health=down (not started yet — CP4)
-  mcp-knowledge    health=down (not started yet — CP4)
-  mcp-actions      health=down (not started yet — CP4)
-  research-agent   health=down (not started yet — CP4)
-  sandbox-runner   health=down (not started yet — CP5)
-  agent-api        health=down (not started yet — CP5)
+  research-agent   health=up
+  sandbox-runner   health=up
+```
 
-## 3. Prometheus SLO Rules & Alerts Loaded (/api/v1/rules, /api/v1/alerts)
-group=day28_slo_recording:
-  - slo:agent_chat_availability:ratio_rate1h (recording)
-  - slo:agent_chat_latency_p95:seconds_5m (recording)
-group=day28_slo_alerts:
-  - ChatAvailabilityLow (alerting)
-  - ChatLatencyHigh (alerting)
-  - PipelineStalled (alerting)
-  - PipelineErrors (alerting)
-  - ScrapeDown (alerting)
+## 3. Prometheus SLO Recording & Alerting Rules (`/api/v1/rules`)
+- `group=day28_slo_recording` (2 rules):
+  - `slo:agent_chat_availability:ratio_rate1h` (recording)
+  - `slo:agent_chat_latency_p95:seconds_5m` (recording)
+- `group=day28_slo_alerts` (5 rules, all `inactive` at healthy baseline):
+  - `ChatAvailabilityLow` (alerting, `state=inactive`)
+  - `ChatLatencyHigh` (alerting, `state=inactive`)
+  - `PipelineStalled` (alerting, `state=inactive`)
+  - `PipelineErrors` (alerting, `state=inactive`)
+  - `ScrapeDown` (alerting, `state=inactive`)
 
-Verified live alert state: PipelineStalled & ScrapeDown evaluating/firing for stopped services.
+## 4. Alert Drill: Stop & Restart `pipeline`
+Verified live state transitions via `GET http://127.0.0.1:28106/api/v1/rules`:
+```
+[08:25:32Z] BASELINE: ('inactive', [])
+[08:25:33Z] docker compose stop pipeline
+[08:25:54Z] ScrapeDown -> PENDING: ('pending', [('pipeline', 'pending')])
+[08:26:55Z] ScrapeDown -> FIRING:  ('firing',  [('pipeline', 'firing')])
+[08:26:55Z] docker compose start pipeline
+[08:27:15Z] ScrapeDown -> INACTIVE (recovered): ('inactive', [])
+```
 
-## 4. Grafana Provisioning (/api/health, /api/datasources, /api/dashboards/uid/vin-day28-overview)
-health: {"database": "ok", "version": "12.1.1"}
-datasources: [("Prometheus", "prometheus", "http://prometheus:9090", True)]
-dashboard: "Vin Day28 · Platform SLO & Observability" | panels=14
+## 5. Grafana Provisioning & Dashboard Data (`14/14` panels with live data)
+- `GET /api/health`: `{"database": "ok", "version": "12.1.1"}`
+- `GET /api/datasources`: `[("Prometheus", "prometheus", "http://prometheus:9090", isDefault=True)]`
+- Dashboard `vin-day28-overview`: `"Vin Day28 · Platform SLO & Observability"` — **14/14 panels with live Prometheus data**:
+  - Panel 1: Targets Up (`has_data=True`)
+  - Panel 2: Targets Total (`has_data=True`)
+  - Panel 3: Active Firing Alerts (`has_data=True`)
+  - Panel 4: Gold Published Version (`has_data=True`, `gold_version=5`)
+  - Panel 5: LLM Total Spend (USD) (`has_data=True`)
+  - Panel 6: Agent Chat Availability (1h) (`has_data=True`)
+  - Panel 7: Target Up / Down by Job (`has_data=True`)
+  - Panel 8: p95 Latency: Agent Chat vs LiteLLM (s) (`has_data=True`)
+  - Panel 9: LLM Tokens In / Out (rate/s) (`has_data=True`)
+  - Panel 10: Pipeline Step Runs & Freshness Heartbeat (15m) (`has_data=True`)
+  - Panel 11: MCP Tool Calls by Name (`has_data=True`, verified `query_gold` via live Gemini chat)
+  - Panel 12: MCP Tool Denied by Role (`has_data=True`, verified `viewer / read_erp` -> 403)
+  - Panel 13: CDC Delay (seconds) (`has_data=True`)
+  - Panel 14: Sandbox Executions & Scrape Duration (`has_data=True`)
 
-## 5. Langfuse Cloud Verification (https://us.cloud.langfuse.com)
-Project: 28-capstone (authCheck.validKey=true)
-POST https://us.cloud.langfuse.com/api/public/otel/v1/traces -> HTTP 200 (otel-ingestion-job accepted)
-Trace: name=agent-chat, sessionId=analyst:cp6-cloud-smoke, child span=TOOL:query_gold
-Note: Local langfuse-web, langfuse-worker, clickhouse, redis stopped to save RAM; Langfuse Cloud uses OTLP (/api/public/otel/v1/traces).
+## 6. End-to-End Gemini Chat & Langfuse Cloud Verification (`https://us.cloud.langfuse.com`)
+- Live `POST /chat` (role=`analyst`, `thread_id=cp6-live-1797410815` / `cp6-final-1797410962`):
+  - HTTP 200, `status=done`, `tools=['query_gold']`, returned Gold `region_summary` table citing `gold_version: 5`.
+- `GET https://us.cloud.langfuse.com/api/public/health`: HTTP 200 `{"status": "OK", "version": "4.99.0"}`
+- `GET /api/public/projects`: HTTP 200 — project `28-capstone` (`id=cmxohrb2g01voad0jnyzl679g`)
+- `agent-api` Langfuse v3 SDK OTLP export verified: `POST https://us.cloud.langfuse.com/api/public/otel/v1/traces` -> `HTTP 200` (`auth_check: True`).
+- `GET /api/public/v2/observations`: HTTP 200 — verified live LiteLLM Gemini traces and `agent-chat` + tool spans:
+  - LiteLLM Gemini live trace (`2026-12-16T08:49:27.820Z`, `traceId=b510bca77e27d3745f1f4ae6dedf030b`): `GENERATION name=litellm_request` + `SPAN name=raw_gen_ai_request`
+  - LiteLLM Gemini live trace (`2026-12-16T08:49:25.177Z`, `traceId=072732b87c173ea83cfa912eb54a7eef`): `GENERATION name=litellm_request` + `SPAN name=raw_gen_ai_request`
+  - Agent trace (`traceId=23f26edb826af583be8ae1afe022a084`): `SPAN name=agent-chat` + child `SPAN name=TOOL:query_gold`

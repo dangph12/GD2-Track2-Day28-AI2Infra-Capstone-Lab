@@ -11,6 +11,7 @@ from typing import Any
 import psycopg
 from fastapi import FastAPI, Request, Response
 from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from psycopg.rows import dict_row
 
@@ -42,7 +43,12 @@ def _derive_request_id(idempotency_key: str) -> str:
     return f"R-{num}"
 
 
-mcp = FastMCP("mcp-actions", stateless_http=True, json_response=True)
+mcp = FastMCP(
+    "mcp-actions",
+    stateless_http=True,
+    json_response=True,
+    transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+)
 
 
 @mcp.tool()

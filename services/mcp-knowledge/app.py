@@ -10,6 +10,7 @@ from typing import Any
 import httpx
 from fastapi import FastAPI, Request, Response
 from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from qdrant_client import QdrantClient
 from qdrant_client.models import FieldCondition, Filter, MatchAny, MatchValue
@@ -81,7 +82,12 @@ def _format_doc(payload: dict[str, Any], score: float | None = None) -> dict[str
     return item
 
 
-mcp = FastMCP("mcp-knowledge", stateless_http=True, json_response=True)
+mcp = FastMCP(
+    "mcp-knowledge",
+    stateless_http=True,
+    json_response=True,
+    transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+)
 
 
 @mcp.tool()

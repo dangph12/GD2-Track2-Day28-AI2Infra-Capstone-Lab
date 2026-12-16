@@ -360,6 +360,7 @@ services:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?Set LITELLM_MASTER_KEY in .env}
       LANGFUSE_HOST: ${LANGFUSE_BASE_URL:-http://langfuse-web:3000}
       LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-http://langfuse-web:3000}
+      LANGFUSE_OTEL_HOST: ${LANGFUSE_BASE_URL:-http://langfuse-web:3000}
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
     volumes:
@@ -644,11 +645,13 @@ services:
       - "127.0.0.1:28106:9090"
     environment:
       QDRANT_API_KEY: ${QDRANT_API_KEY}
+      PIPELINE_TOKEN: ${PIPELINE_TOKEN}
     entrypoint: ["/bin/sh", "-c"]
     command:
       - >
         printf '%s' "$$QDRANT_API_KEY" > /tmp/qdrant.key &&
-        chmod 600 /tmp/qdrant.key &&
+        printf '%s' "$$PIPELINE_TOKEN" > /tmp/pipeline.key &&
+        chmod 600 /tmp/qdrant.key /tmp/pipeline.key &&
         exec /bin/prometheus --config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/prometheus
     volumes:
       - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
