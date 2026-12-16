@@ -140,7 +140,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "x": 0, "y": 25, "w": 24, "h": 6 },
       "targets": [
-        { "refId": "A", "expr": "sum by (status) (increase(sandbox_executions_total[15m]))", "legendFormat": "sandbox {{status}}" },
+        { "refId": "A", "expr": "sum by (outcome) (increase(day28_sandbox_runs_total[15m]))", "legendFormat": "sandbox {{outcome}}" },
         { "refId": "B", "expr": "scrape_duration_seconds", "legendFormat": "scrape {{job}} (s)" }
       ]
     }
