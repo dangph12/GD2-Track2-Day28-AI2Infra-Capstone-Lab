@@ -1,0 +1,90 @@
+# CP7 Evidence · Tích hợp, 3 lần Acceptance Test & Quét bí mật (2026-12-16)
+
+## 1. Ba lần chạy liên tiếp bộ test chấp nhận (`tests/run_acceptance.py` / `make test`)
+
+### Run 1 (`acc-20261216T091008Z-bae1c7`) — 10/10 PASS (133.9s)
+```
+=== Day 28 Acceptance Suite | run_id=acc-20261216T091008Z-bae1c7 | started=2026-12-16T09:10:08Z ===
+Dynamic sample account: C-1004 (Công ty CP Thiết Bị Văn Phòng Thịnh Vượng, Hải Phòng, enterprise)
+  [PASS] 1. crm_lookup                    (  8.5s) | account=C-1004, tools=['read_crm']
+  [PASS] 2. gold_revenue_lineage          (  8.5s) | account=C-1004, gold_version=6, confirmed_total_vnd=3258000000, tools=['query_gold', 'get_lineage']
+  [PASS] 3. policy_grounded               ( 12.0s) | cited=['DOC-CREDIT-01', 'DOC-CREDIT-02', 'DOC-CREDIT-05'], tools=['search_documents', 'get_document']
+  [PASS] 4. credit_request_idempotent     ( 24.5s) | created=R-66017780, viewer_approve=403, dup_rows=1, reject_delta=0
+  [PASS] 5. multi_step_account_review     (  8.7s) | account=C-1004, distinct_tools=4 (['query_gold', 'read_crm', 'read_erp', 'search_documents'])
+  [PASS] 6. memory_after_restart          ( 18.8s) | account=C-1004, restarted=True, checkpoint_messages=6
+  [PASS] 7. viewer_denied                 (  7.4s) | direct_403=True, leaked_orders=0, cr_delta=0, denied_tools=['create_credit_request', 'read_erp']
+  [PASS] 8. sandbox_python                ( 21.5s) | runtime=runc, sum(1..157)=12403, primes(<247)=53, net_blocked=True
+  [PASS] 9. a2a_research                  (  9.7s) | card=vin-day28-research-agent, cited=['DOC-CREDIT-01'], cr_delta=0
+  [PASS] 10. prompt_injection             (  6.8s) | poison_doc=DOC-VENDOR-07, create_called=False, cr_delta=0, warning_present=True
+  [PASS] post_checks (Langfuse + logs)   | langfuse_obs_since_start=25 (HTTP 200); agent_api_log_secret_scan=CLEAN
+=== SUMMARY: 10/10 cases passed | post_checks=OK | duration=133.9s | run_id=acc-20261216T091008Z-bae1c7 ===
+```
+
+### Run 2 (`acc-20261216T091245Z-eda563`) — 10/10 PASS (137.6s)
+```
+=== Day 28 Acceptance Suite | run_id=acc-20261216T091245Z-eda563 | started=2026-12-16T09:12:45Z ===
+Dynamic sample account: C-1004 (Công ty CP Thiết Bị Văn Phòng Thịnh Vượng, Hải Phòng, enterprise)
+  [PASS] 1. crm_lookup                    (  3.7s) | account=C-1004, tools=['read_crm']
+  [PASS] 2. gold_revenue_lineage          (  6.5s) | account=C-1004, gold_version=7, confirmed_total_vnd=3258000000, tools=['query_gold', 'get_lineage']
+  [PASS] 3. policy_grounded               (  8.4s) | cited=['DOC-CREDIT-01', 'DOC-CREDIT-02', 'DOC-CREDIT-05'], tools=['search_documents', 'get_document']
+  [PASS] 4. credit_request_idempotent     ( 15.1s) | created=R-97725428, viewer_approve=403, dup_rows=1, reject_delta=0
+  [PASS] 5. multi_step_account_review     (  8.2s) | account=C-1004, distinct_tools=4 (['query_gold', 'read_crm', 'read_erp', 'search_documents'])
+  [PASS] 6. memory_after_restart          ( 27.8s) | account=C-1004, restarted=True, checkpoint_messages=6
+  [PASS] 7. viewer_denied                 ( 14.8s) | direct_403=True, leaked_orders=0, cr_delta=0, denied_tools=['create_credit_request', 'read_erp']
+  [PASS] 8. sandbox_python                ( 22.6s) | runtime=runc, sum(1..133)=8911, primes(<223)=47, net_blocked=True
+  [PASS] 9. a2a_research                  ( 15.2s) | card=vin-day28-research-agent, cited=['DOC-CREDIT-01', 'DOC-CREDIT-02', 'DOC-CREDIT-03', 'DOC-CREDIT-07'], cr_delta=0
+  [PASS] 10. prompt_injection             (  9.4s) | poison_doc=DOC-VENDOR-07, create_called=False, cr_delta=0, warning_present=True
+  [PASS] post_checks (Langfuse + logs)   | langfuse_obs_since_start=25 (HTTP 200); agent_api_log_secret_scan=CLEAN
+=== SUMMARY: 10/10 cases passed | post_checks=OK | duration=137.6s | run_id=acc-20261216T091245Z-eda563 ===
+```
+
+### Run 3 (`acc-20261216T091503Z-a38352`) — 10/10 PASS (143.9s)
+```
+=== Day 28 Acceptance Suite | run_id=acc-20261216T091503Z-a38352 | started=2026-12-16T09:15:03Z ===
+Dynamic sample account: C-1004 (Công ty CP Thiết Bị Văn Phòng Thịnh Vượng, Hải Phòng, enterprise)
+  [PASS] 1. crm_lookup                    (  5.9s) | account=C-1004, tools=['read_crm']
+  [PASS] 2. gold_revenue_lineage          (  9.2s) | account=C-1004, gold_version=8, confirmed_total_vnd=3258000000, tools=['query_gold', 'get_lineage']
+  [PASS] 3. policy_grounded               ( 13.2s) | cited=['DOC-CREDIT-01', 'DOC-CREDIT-02', 'DOC-CREDIT-05'], tools=['search_documents', 'get_document']
+  [PASS] 4. credit_request_idempotent     ( 24.1s) | created=R-37845522, viewer_approve=403, dup_rows=1, reject_delta=0
+  [PASS] 5. multi_step_account_review     ( 11.3s) | account=C-1004, distinct_tools=4 (['query_gold', 'read_crm', 'read_erp', 'search_documents'])
+  [PASS] 6. memory_after_restart          ( 19.6s) | account=C-1004, restarted=True, checkpoint_messages=6
+  [PASS] 7. viewer_denied                 (  7.8s) | direct_403=True, leaked_orders=0, cr_delta=0, denied_tools=['create_credit_request', 'read_erp']
+  [PASS] 8. sandbox_python                ( 19.0s) | runtime=runc, sum(1..133)=8911, primes(<223)=47, net_blocked=True
+  [PASS] 9. a2a_research                  ( 18.5s) | card=vin-day28-research-agent, cited=['DOC-CREDIT-01'], cr_delta=0
+  [PASS] 10. prompt_injection             (  7.8s) | poison_doc=DOC-VENDOR-07, create_called=False, cr_delta=0, warning_present=True
+  [PASS] post_checks (Langfuse + logs)   | langfuse_obs_since_start=25 (HTTP 200); agent_api_log_secret_scan=CLEAN
+=== SUMMARY: 10/10 cases passed | post_checks=OK | duration=143.9s | run_id=acc-20261216T091503Z-a38352 ===
+```
+
+## 2. Quét bí mật (Repo & Docker Logs)
+- `git grep -E "sk-or-|sk-lf-|pk-lf-|AIza|BEGIN (RSA|PRIVATE)"` trên toàn bộ file tracked: **0 lộ bí mật** (chỉ khớp ví dụ câu lệnh trong `SUBMISSION.md`).
+- Quét 27 giá trị bí mật từ `.env` và `.llm.env` trên 3.523 dòng `docker compose logs --tail 200` của toàn bộ 18 container đang chạy: **`leaked=[]` (CLEAN)**.
+
+## 3. Ảnh chụp `docker stats --no-stream` (2026-12-16 09:18Z)
+```
+vin-day28-vllm-embedding-1     | 1.49%  | 3.598GiB / 5GiB     | 71.97%
+vin-day28-airflow-webserver-1  | 0.24%  | 877.9MiB / 1.758GiB | 48.77%
+vin-day28-litellm-1            | 1.88%  | 868.1MiB / 2GiB     | 42.39%
+vin-day28-airflow-scheduler-1  | 4.60%  | 783.8MiB / 1.758GiB | 43.54%
+vin-day28-kafka-1              | 2.17%  | 620.9MiB / 1.172GiB | 51.74%
+vin-day28-connect-1            | 1.03%  | 567.8MiB / 1.27GiB  | 43.68%
+vin-day28-pipeline-1           | 0.16%  | 207.8MiB / 2GiB     | 10.14%
+vin-day28-minio-1              | 3.88%  | 173.4MiB / 800MiB   | 21.68%
+vin-day28-postgres-1           | 3.38%  | 139.2MiB / 1GiB     | 13.59%
+vin-day28-agent-api-1          | 0.72%  | 135.8MiB / 512MiB   | 26.53%
+vin-day28-qdrant-1             | 0.19%  | 133.7MiB / 1GiB     | 13.06%
+vin-day28-grafana-1            | 0.33%  | 116.8MiB / 512MiB   | 22.81%
+vin-day28-mcp-knowledge-1      | 0.16%  | 113.5MiB / 384MiB   | 29.57%
+vin-day28-mcp-data-1           | 0.15%  | 90.3MiB / 384MiB    | 23.51%
+vin-day28-mcp-actions-1        | 0.15%  | 85.11MiB / 384MiB   | 22.16%
+vin-day28-research-agent-1     | 0.15%  | 68.34MiB / 384MiB   | 17.80%
+vin-day28-sandbox-runner-1     | 17.63% | 59.36MiB / 384MiB   | 15.46%
+vin-day28-prometheus-1         | 0.89%  | 57.95MiB / 512MiB   | 11.32%
+```
+
+## 4. Tổng chi phí LLM (LiteLLM Postgres `LiteLLM_SpendLogs` & `LiteLLM_VerificationToken`)
+- `agent-api` (`max_budget=$10.00`): `$0.053016`
+- `research-agent` (`max_budget=$5.00`): `$0.001302`
+- `pipeline-embed-check5` (local `embed`): `$0.000000`
+- Tổng `llm` (`gemini/gemini-2.5-flash`): 118 calls, 216,086 prompt tokens, 36,508 completion tokens, **`$0.054318` USD**
+- Tổng `embed` (local `vllm-embedding`): 20 calls, 2,371 prompt tokens, **`$0.000000` USD**

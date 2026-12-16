@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose
 
-.PHONY: models up stop status verify test check-env wait-qdrant migrate-cdc-publication
+.PHONY: models up stop status verify test test-pipeline check-env wait-qdrant migrate-cdc-publication
 
 models:
 	@command -v hf >/dev/null 2>&1 || (echo "Thiếu Hugging Face CLI: cài huggingface_hub rồi chạy lại make models" && exit 1)
@@ -80,6 +80,12 @@ verify:
 	@echo -n "  [Prometheus]        "; curl -sf http://127.0.0.1:28106/-/healthy >/dev/null && echo "OK"
 	@echo -n "  [Grafana]           "; curl -sf http://127.0.0.1:28105/api/health >/dev/null && echo "OK"
 
+test-pipeline:
+	@echo "==> Chạy kiểm thử đơn vị pipeline..."
+	@PY=$$(python -c "import sys" >/dev/null 2>&1 && echo python || echo python3); \
+	$$PY -m pytest services/pipeline/tests -v
+
 test:
-	@echo "==> Chạy bộ kiểm thử pipeline..."
-	pytest services/pipeline/tests -v
+	@echo "==> Chạy bộ test chấp nhận 10 case (tests/run_acceptance.py)..."
+	@PY=$$(python -c "import sys" >/dev/null 2>&1 && echo python || echo python3); \
+	$$PY tests/run_acceptance.py
