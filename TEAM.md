@@ -2,7 +2,10 @@
 
 | Họ tên | MSSV | GitHub | Vai chính | Vai phụ |
 |---|---|---|---|---|
-| Phan Hải Đăng | | | CP2 | |
+| Phan Hải Đăng |2A202603409 |https://github.com/dangph12 | CP2 | |
+| Nguyễn Bá Quang Huy |2A202603926 |https://github.com/quanghuynguyenba |  | |
+| Vũ Ngọc Tùng |2A202604106 |https://github.com/TungVN-2911 |  | |
+| Trần Thanh Long |2A202603409 |https://github.com/Monstucture |  | |
 
 Vai gợi ý (nhóm 3 người gộp bớt, nhóm 6 người tách riêng):
 - **Platform**: compose, mạng, volume, healthcheck, `make up`, secret/env.
