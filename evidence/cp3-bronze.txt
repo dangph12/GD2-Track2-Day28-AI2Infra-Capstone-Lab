@@ -1,0 +1,32 @@
+CP3 Bronze CDC evidence — 2026-12-15 17:35 +07:00
+
+Implementation:
+- Pipeline reads the three vin.* CDC topics, validates Debezium keys/envelopes,
+  writes valid events to Delta bronze/cdc, invalid records to quarantine/cdc,
+  and per-topic/partition checkpoints to bronze/checkpoints/cdc_offsets.
+- Delta merges use offset_id (topic:partition:offset) as an idempotency key.
+- Kafka consumer offsets are committed only after the Bronze/quarantine data and
+  Delta checkpoint have been persisted.
+
+Runtime check against Kafka and RustFS:
+- Pipeline container: healthy; Kafka and RustFS: healthy.
+- Ingested initial snapshot and existing account CDC updates.
+- Final Bronze row count: 2502; unique offset_id count: 2502.
+- By topic/op: vin.crm.accounts r=200, u=2; vin.erp.orders r=2000;
+  vin.erp.credit_requests r=300.
+- Checkpoints: vin.crm.accounts partition 0 -> next offset 202;
+  vin.erp.orders partition 0 -> next offset 2000;
+  vin.erp.credit_requests partition 0 -> next offset 300.
+- All records in the current CDC stream passed envelope validation; quarantine
+  table was not created because no records were rejected.
+- A subsequent authenticated POST /steps/bronze returned
+  {"changed":false,"rows":0,"quarantined":0,"offsets":{}}.
+- An earlier smoke attempt exposed a kafka-python OffsetAndMetadata signature
+  mismatch after the Delta checkpoint write. Fixed by supplying leader_epoch;
+  replay resumed from the Delta checkpoints without duplicate Bronze rows.
+
+Automated validation:
+- 18 pipeline tests passed, including invalid-envelope quarantine and replay
+  idempotency against local Delta tables.
+- Docker image build, Compose validation, Python compilation, and git diff
+  whitespace checks passed.

@@ -1,0 +1,62 @@
+version: 1
+checks:
+  - id: accounts_not_empty
+    dataset: accounts
+    sql: SELECT CASE WHEN COUNT(*) = 0 THEN 1 ELSE 0 END FROM accounts
+  - id: accounts_unique_id
+    dataset: accounts
+    sql: SELECT COUNT(*) FROM (SELECT id FROM accounts GROUP BY id HAVING COUNT(*) > 1)
+  - id: accounts_required_text
+    dataset: accounts
+    sql: SELECT COUNT(*) FROM accounts WHERE id IS NULL OR trim(id) = '' OR display_name IS NULL OR trim(display_name) = '' OR region IS NULL OR trim(region) = '' OR segment IS NULL OR status IS NULL OR credit_vnd IS NULL
+  - id: accounts_segment_domain
+    dataset: accounts
+    sql: SELECT COUNT(*) FROM accounts WHERE segment IS NULL OR segment NOT IN ('sme', 'mid', 'enterprise')
+  - id: accounts_status_domain
+    dataset: accounts
+    sql: SELECT COUNT(*) FROM accounts WHERE status IS NULL OR status NOT IN ('active', 'paused', 'pending')
+  - id: accounts_credit_nonnegative
+    dataset: accounts
+    sql: SELECT COUNT(*) FROM accounts WHERE credit_vnd IS NULL OR credit_vnd < 0
+  - id: accounts_credit_segment_cap
+    dataset: accounts
+    sql: SELECT COUNT(*) FROM accounts WHERE (segment = 'sme' AND credit_vnd > 400000000) OR (segment = 'mid' AND credit_vnd > 2000000000) OR (segment = 'enterprise' AND credit_vnd > 10000000000)
+  - id: orders_not_empty
+    dataset: orders
+    sql: SELECT CASE WHEN COUNT(*) = 0 THEN 1 ELSE 0 END FROM orders
+  - id: orders_unique_id
+    dataset: orders
+    sql: SELECT COUNT(*) FROM (SELECT id FROM orders GROUP BY id HAVING COUNT(*) > 1)
+  - id: orders_required_id
+    dataset: orders
+    sql: SELECT COUNT(*) FROM orders WHERE id IS NULL OR trim(id) = '' OR account_id IS NULL OR trim(account_id) = ''
+  - id: orders_status_domain
+    dataset: orders
+    sql: SELECT COUNT(*) FROM orders WHERE status IS NULL OR status NOT IN ('draft', 'confirmed', 'paid')
+  - id: orders_amount_nonnegative
+    dataset: orders
+    sql: SELECT COUNT(*) FROM orders WHERE amount_vnd IS NULL OR amount_vnd < 0
+  - id: orders_account_fk
+    dataset: orders
+    sql: SELECT COUNT(*) FROM orders o LEFT JOIN accounts a ON o.account_id = a.id WHERE a.id IS NULL
+  - id: credit_requests_not_empty
+    dataset: credit_requests
+    sql: SELECT CASE WHEN COUNT(*) = 0 THEN 1 ELSE 0 END FROM credit_requests
+  - id: credit_requests_unique_id
+    dataset: credit_requests
+    sql: SELECT COUNT(*) FROM (SELECT id FROM credit_requests GROUP BY id HAVING COUNT(*) > 1)
+  - id: credit_requests_required_text
+    dataset: credit_requests
+    sql: SELECT COUNT(*) FROM credit_requests WHERE id IS NULL OR trim(id) = '' OR account_id IS NULL OR trim(account_id) = '' OR reason IS NULL OR trim(reason) = ''
+  - id: credit_requests_status_domain
+    dataset: credit_requests
+    sql: SELECT COUNT(*) FROM credit_requests WHERE status IS NULL OR status NOT IN ('submitted', 'approved', 'rejected')
+  - id: credit_requests_amount_positive
+    dataset: credit_requests
+    sql: SELECT COUNT(*) FROM credit_requests WHERE requested_vnd IS NULL OR requested_vnd <= 0
+  - id: credit_requests_idempotency_unique
+    dataset: credit_requests
+    sql: SELECT (SELECT COUNT(*) FROM credit_requests WHERE idempotency_key IS NULL OR trim(idempotency_key) = '') + (SELECT COUNT(*) FROM (SELECT idempotency_key FROM credit_requests GROUP BY idempotency_key HAVING COUNT(*) > 1))
+  - id: credit_requests_account_fk
+    dataset: credit_requests
+    sql: SELECT COUNT(*) FROM credit_requests r LEFT JOIN accounts a ON r.account_id = a.id WHERE a.id IS NULL

@@ -3,7 +3,7 @@
 Mỗi chặng kết thúc bằng **bằng chứng** (log/đầu ra thật) lưu trong `evidence/` (văn bản hoặc ảnh, không chứa bí mật). Làm tuần tự; chặng sau cần chặng trước.
 
 ## CP1 · Core
-Postgres+pgvector (wal_level=logical, vai trò, schema), MinIO (3 bucket), Qdrant (có API key), `vllm-embedding` (embedding serving, 384 chiều), LiteLLM (alias `llm` và `embed`, virtual key có ngân sách).
+Postgres+pgvector (wal_level=logical, vai trò, schema), MinIO (3 bucket), Qdrant (có API key), `vllm-embedding` (embedding serving, 384 chiều), LiteLLM (alias `llm` và `embed`, virtual key có ngân sách). Cấu hình/mạng nội bộ xem [guides/CP1-CORE.md](CP1-CORE.md).
 Tự kiểm: `pg_isready`; `\dx` có `vector`; Qdrant từ chối khi thiếu `api-key`; LiteLLM `/health/liveliness` OK, key sai -> 401, một lệnh chat qua alias `llm` trả lời được; `POST /v1/embeddings` với model `embed` trả vector đúng 384 chiều và ghi spend; `/metrics/` có chuỗi `litellm_*`.
 Bằng chứng: `evidence/cp1-core.txt`.
 
