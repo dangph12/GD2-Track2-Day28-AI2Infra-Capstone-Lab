@@ -33,7 +33,13 @@ up: check-env
 	$(COMPOSE) up -d --wait connect register-cdc airflow-init airflow-webserver airflow-scheduler pipeline
 
 	@echo "==> [3/4] Khởi động mặt phẳng Quan sát..."
-	$(COMPOSE) up -d --wait clickhouse redis langfuse-web langfuse-worker prometheus grafana
+	@LF_URL=$$(grep -E '^LANGFUSE_BASE_URL=' .env 2>/dev/null | tail -n1 | cut -d= -f2- | tr -d '\r"'"'"' '); \
+	if [ -n "$$LF_URL" ]; then \
+		echo "    Dùng Langfuse Cloud ($$LF_URL) — bỏ qua clickhouse/redis/langfuse local."; \
+		$(COMPOSE) up -d --wait prometheus grafana; \
+	else \
+		$(COMPOSE) up -d --wait clickhouse redis langfuse-web langfuse-worker prometheus grafana; \
+	fi
 
 	@echo "==> [4/4] Khởi động mặt phẳng Agent..."
 	$(COMPOSE) up -d --wait vllm-embedding litellm mcp-data mcp-knowledge mcp-actions research-agent sandbox-runner agent-api
@@ -64,7 +70,13 @@ verify:
 	@echo -n "  [MCP data/know/act] "; curl -sf http://127.0.0.1:28112/health >/dev/null && curl -sf http://127.0.0.1:28113/health >/dev/null && curl -sf http://127.0.0.1:28114/health >/dev/null && echo "OK"
 	@echo -n "  [Research Agent]    "; curl -sf http://127.0.0.1:28111/health >/dev/null && echo "OK"
 	@echo -n "  [Agent API]         "; curl -sf http://127.0.0.1:28101/health >/dev/null && echo "OK"
-	@echo -n "  [Langfuse]          "; curl -sf http://127.0.0.1:28109/api/public/health >/dev/null && echo "OK"
+	@echo -n "  [Langfuse]          "; \
+	LF_URL=$$(grep -E '^LANGFUSE_BASE_URL=' .env 2>/dev/null | tail -n1 | cut -d= -f2- | tr -d '\r"'"'"' '); \
+	if [ -n "$$LF_URL" ]; then \
+		curl -sf "$${LF_URL%/}/api/public/health" >/dev/null && echo "OK (Cloud: $$LF_URL)"; \
+	else \
+		curl -sf http://127.0.0.1:28109/api/public/health >/dev/null && echo "OK"; \
+	fi
 	@echo -n "  [Prometheus]        "; curl -sf http://127.0.0.1:28106/-/healthy >/dev/null && echo "OK"
 	@echo -n "  [Grafana]           "; curl -sf http://127.0.0.1:28105/api/health >/dev/null && echo "OK"
 
