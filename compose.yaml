@@ -477,6 +477,7 @@ services:
     environment:
       SANDBOX_IMAGE: python:3.12-slim
       SANDBOX_USER: "65534:65534"
+      SANDBOX_TOKEN: ${SANDBOX_TOKEN}
     healthcheck: *python-hc
     networks:
       - sandbox-net
@@ -498,6 +499,10 @@ services:
       LITELLM_API_KEY: ${AGENT_API_LITELLM_KEY}
       RESEARCH_AGENT_URL: http://research-agent:8000
       SANDBOX_RUNNER_URL: http://sandbox-runner:8000
+      SANDBOX_TOKEN: ${SANDBOX_TOKEN}
+      A2A_TOKEN: ${A2A_TOKEN}
+      ANALYST_PASSWORD: ${ANALYST_PASSWORD}
+      VIEWER_PASSWORD: ${VIEWER_PASSWORD}
       LANGFUSE_HOST: http://langfuse-web:3000
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
